@@ -92,6 +92,7 @@ class Nomenclator:
 
         return nombres_ordenados[:n]
 
+    # Requisito 4
     def frecuencia_por_inicial(self, genero: Genero | None = None) -> Dict[str, List[Tuple[int, int]]]:
         """
         Asocia a cada inicial una lista de tuplas (decada, frecuencia_absoluta).
@@ -117,6 +118,7 @@ class Nomenclator:
 
         return resultado
 
+    # Requisito 5
     def letra_mas_frecuente_por_decada(self, genero: Genero | None = None) -> Dict[int, Tuple[str, float]]:
         """
         Devuelve un diccionario donde a cada decada le corresponde una tupla
@@ -180,9 +182,20 @@ class Nomenclator:
                     acumulado[decada][1] += registro.frecuencia_absoluta
                 else:
                     acumulado[decada][0] += registro.frecuencia_absoluta
+                    
+        resultado_ordenado = {}
+        decadas_ordenadas = sorted(acumulado.keys())
+        
+        for decada in decadas_ordenadas:
+            # Extraemos la lista [frecuencia_simples, frecuencia_compuestos]
+            lista_frecuencias = acumulado[decada]
+            
+            # La convertimos a tupla como pide el tipo de retorno (Tuple[int, int])
+            tupla_frecuencias = tuple(lista_frecuencias)
 
-        # Devolvemos un dict ordenado temporalmente para facilitar su consumo.
-        return {decada: tuple(acumulado[decada]) for decada in sorted(acumulado)}
+            resultado_ordenado[decada] = tupla_frecuencias
+
+        return resultado_ordenado
 
     def porcentaje_simples_compuestos_por_decada(
         self, genero: Genero | None = None
@@ -270,57 +283,56 @@ class Nomenclator:
         genero: Genero | None = None,
         modo: str = "inicio_olvido",
     ) -> List[str]:
-        """
-        Requisito 9 (partes 1 y 2) en una sola funcion.
-
-        Modos disponibles:
-        - `"inicio_olvido"`:
-          nombres que aparecen solo en el bloque inicial de tamano `n`
-          y ademas estan presentes en la primera decada.
-        - `"reciente"`:
-          nombres que aparecen solo en el bloque final de tamano `n`
-          y ademas estan presentes en la ultima decada.
-        """
+        # 1. Obtenemos todas las décadas ordenadas (ej: [1920, 1930, 1940, 1950...])
         decadas = self._decadas_ordenadas(genero)
         if not decadas:
             return []
 
-        limite = min(max(n, 1), len(decadas))
-        indice_ultima_decada_inicial = limite - 1
-        indice_primera_decada_final = len(decadas) - limite
-        indice_ultima_decada = len(decadas) - 1
-        nombre_a_indice = {decada: idx for idx, decada in enumerate(decadas)}
-        modo_normalizado = modo.strip().lower()
+        # Aseguramos que 'n' no sea mayor que las décadas que tenemos
+        n = min(n, len(decadas))
 
-        if modo_normalizado not in {"inicio_olvido", "reciente"}:
-            raise ValueError("Modo no valido. Usa 'inicio_olvido' o 'reciente'.")
+        # 2. Creamos dos "bloques" o sub-listas de décadas 
+        decadas_iniciales = decadas[:n] 
+        decadas_finales = decadas[-n:] 
 
         resultado: List[str] = []
+
+        # 3. Analizamos cada nombre
         for nombre in self._nombres_filtrados(genero):
-            indices_aparicion = sorted(nombre_a_indice[d] for d in nombre.registros if d in nombre_a_indice)
-            if not indices_aparicion:
+            
+            # Sacamos las décadas exactas en las que este nombre tiene registros
+            decadas_del_nombre = list(nombre.registros.keys())
+            if not decadas_del_nombre:
                 continue
 
-            if modo_normalizado == "inicio_olvido":
-                aparece_en_primera = indices_aparicion[0] == 0
-                solo_en_bloque_inicial = indices_aparicion[-1] <= indice_ultima_decada_inicial
+            if modo == "inicio_olvido":
+                # ¿Aparece en la primerísima década del histórico?
+                aparece_al_principio = decadas[0] in decadas_del_nombre
+                
+                # ¿TODAS las décadas de este nombre están dentro del bloque inicial?
+                nunca_salio_del_inicio = all(d in decadas_iniciales for d in decadas_del_nombre)
 
-                if aparece_en_primera and solo_en_bloque_inicial:
+                if aparece_al_principio and nunca_salio_del_inicio:
                     resultado.append(nombre.texto)
-                continue
 
-            solo_en_bloque_final = indices_aparicion[0] >= indice_primera_decada_final
-            aparece_en_ultima = indices_aparicion[-1] == indice_ultima_decada
-            if solo_en_bloque_final and aparece_en_ultima:
-                resultado.append(nombre.texto)
+            elif modo == "reciente":
+                # ¿Aparece en la ultimísima década del histórico?
+                aparece_al_final = decadas[-1] in decadas_del_nombre
+                
+                # ¿TODAS las décadas de este nombre están dentro del bloque final?
+                siempre_estuvo_al_final = all(d in decadas_finales for d in decadas_del_nombre)
+
+                if aparece_al_final and siempre_estuvo_al_final:
+                    resultado.append(nombre.texto)
 
         return sorted(resultado)
+
 
     def nombres_resurgidos(
         self, n: int, m: int, genero: Genero | None = None
     ) -> List[str]:
         """
-        Requisito 10.
+        Requisito 11.
 
         Devuelve nombres que cumplen el patron:
         - estuvieron de moda al menos `n` decadas seguidas,
@@ -384,50 +396,51 @@ class Nomenclator:
 
         return False
 
+
     def tendencia_tantos_por_mil(
         self, nombres_objetivo: List[str], genero: Genero | None = None
-    ) -> Dict[str, List[Tuple[int, float]]]:
-        """
-        Requisito 11 (parte de calculo).
-
-        Para cada nombre solicitado devuelve su serie temporal de tanto por mil:
-        `nombre -> [(decada, tanto_por_mil), ...]`.
-
-        Notas:
-        - Si un nombre no aparece en una decada, se asigna valor 0.0.
-        - Si `genero` es `None` y existe el mismo texto en ambos generos, se
-          devuelven dos series con sufijo en la clave:
-          `"NOMBRE (Hombre)"` y `"NOMBRE (Mujer)"`.
-        """
+    ) -> Dict[str, List[Tuple[int, float]]]: 
+        '''Requisito 12 (parte de cálculo)'''
+        
+        # 1. Sacamos todas las décadas ordenadas. Si no hay datos, devolvemos vacío.
         decadas = self._decadas_ordenadas(genero)
         if not decadas:
             return {}
 
-        objetivo_set = {nombre.upper().strip() for nombre in nombres_objetivo}
-        candidatos = [
-            nombre
-            for nombre in self._nombres_filtrados(genero)
-            if nombre.texto.upper().strip() in objetivo_set
-        ]
+        # Normalizamos los nombres que nos piden buscar (mayúsculas y sin espacios extra)
+        nombres_buscados = [n.upper().strip() for n in nombres_objetivo]
 
-        series: Dict[str, List[Tuple[int, float]]] = {}
-        for nombre in candidatos:
+        series_temporales = {}
+
+        # 2. Recorremos (filtrados por género si hace falta)
+        for nombre in self._nombres_filtrados(genero):
+            
+            if nombre.texto.upper().strip() not in nombres_buscados:
+                continue
+
+            # 3. Decidimos qué nombre ponerle a la "etiqueta" (clave) de la gráfica
+            # Si estamos mezclando géneros (genero is None), aclaramos de quién es.
             if genero is None:
-                clave = f"{nombre.texto} ({nombre.genero.value})"
+                etiqueta = f"{nombre.texto} ({nombre.genero.value})"
             else:
-                clave = nombre.texto
+                etiqueta = nombre.texto
 
-            puntos: List[Tuple[int, float]] = []
+            # 4. Construimos la lista de puntos (década, valor_tanto_por_mil)
+            puntos = []
             for decada in decadas:
                 if decada in nombre.registros:
+                    # Si el nombre existía en esa década, cogemos su valor
                     valor = nombre.registros[decada].tanto_por_mil
                 else:
+                    # Si no existía (ej: nadie se llamaba Hugo en 1920), el valor es 0
                     valor = 0.0
+                
                 puntos.append((decada, valor))
 
-            series[clave] = puntos
+            # 5. Guardamos la lista de puntos terminada en nuestro diccionario
+            series_temporales[etiqueta] = puntos
 
-        return series
+        return series_temporales
 
     def representar_tendencia_tantos_por_mil(
         self,
@@ -436,7 +449,7 @@ class Nomenclator:
         genero: Genero | None = None,
     ) -> str:
         """
-        Requisito 11 (parte grafica).
+        Requisito 12 (parte grafica).
 
         Genera una grafica de lineas con la evolucion del tanto por mil para
         la lista de nombres indicada y la guarda en `ruta_salida`.
@@ -469,7 +482,7 @@ class Nomenclator:
         self, n: int, genero: Genero | None = None
     ) -> List[Tuple[str, str, int, int, float]]:
         """
-        Requisito 12.
+        Requisito 13.
 
         Devuelve los `n` nombres con mayor incremento absoluto de tanto por mil
         entre dos decadas consecutivas.
@@ -521,7 +534,7 @@ class Nomenclator:
         self, n: int, genero: Genero | None = None
     ) -> Dict[int, float]:
         """
-        Requisito 13.
+        Requisito 14.
 
         Para cada decada devuelve la suma de los tanto por mil de los `n`
         nombres mas comunes de esa decada, segun frecuencia absoluta.
