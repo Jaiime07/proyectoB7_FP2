@@ -1,0 +1,8 @@
+{
+  "python.defaultInterpreterPath": "C:\\Users\\Usuario\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+  "python.terminal.activateEnvironment": true,
+  "code-runner.executorMap": {
+    "python": "\"C:\\Users\\Usuario\\AppData\\Local\\Programs\\Python\\Python313\\python.exe\" -u"
+  },
+  "python-envs.defaultEnvManager": "ms-python.python:system"
+}
