@@ -11,9 +11,7 @@ class Nomenclator:
     def __init__(self, nombres: List[Nombre]):
         self.nombres: List[Nombre] = nombres
 
-    # --------------------------------------------------------
-    # METODOS INTERNOS DE APOYO
-    # --------------------------------------------------------
+  
 
     def _nombres_filtrados(self, genero: Genero | None = None) -> List[Nombre]:
         """
@@ -43,10 +41,7 @@ class Nomenclator:
     # --------------------------------------------------------
 
     def generar_excel_nombres(self, ruta_salida: str) -> None:
-        """
-        Escribe en un Excel la informacion con una fila para cada nombre,
-        y columnas con el genero y las frecuencias absolutas de cada decada.
-        """
+        
         decadas_set = set()
         for nombre in self.nombres:
             decadas_set.update(nombre.registros.keys())
@@ -72,16 +67,10 @@ class Nomenclator:
         df = pd.DataFrame(filas_datos)
         df.to_excel(ruta_salida, index=False)
 
-    # --------------------------------------------------------
-    # ESTADISTICAS BASICAS
-    # --------------------------------------------------------
-
+    
     # Requisitos 2 y 3 (para el requisito 2 usar n=1)
     def top_n_nombres(self, n: int, genero: Genero | None = None) -> List[Nombre]:
-        """
-        Devuelve los 'n' nombres mas usados en todo el historico.
-        Si se especifica un genero, filtra solo por ese genero.
-        """
+        
         nombres_validos = self._nombres_filtrados(genero)
 
         nombres_ordenados = sorted(
@@ -92,11 +81,10 @@ class Nomenclator:
 
         return nombres_ordenados[:n]
 
+
     # Requisito 4
     def frecuencia_por_inicial(self, genero: Genero | None = None) -> Dict[str, List[Tuple[int, int]]]:
-        """
-        Asocia a cada inicial una lista de tuplas (decada, frecuencia_absoluta).
-        """
+       
         nombres_validos = self._nombres_filtrados(genero)
 
         acumulador: Dict[str, Dict[int, int]] = {}
@@ -120,10 +108,7 @@ class Nomenclator:
 
     # Requisito 5
     def letra_mas_frecuente_por_decada(self, genero: Genero | None = None) -> Dict[int, Tuple[str, float]]:
-        """
-        Devuelve un diccionario donde a cada decada le corresponde una tupla
-        con (letra_mas_frecuente, porcentaje_respecto_al_total).
-        """
+        
         datos_iniciales = self.frecuencia_por_inicial(genero)
 
         stats_decada: Dict[int, dict] = {}
@@ -151,31 +136,18 @@ class Nomenclator:
 
         return resultado
 
-    # --------------------------------------------------------
-    # REQUISITOS 6, 7, 8 Y 9
-    # --------------------------------------------------------
 
+    # REQUISITOS 6 (6.1 y 6.2)    
     def frecuencias_simples_compuestos_por_decada(
         self, genero: Genero | None = None
     ) -> Dict[int, Tuple[int, int]]:
-        """
-        Requisito 6 (parte 1).
-
-        Construye un diccionario por decada con una dupla:
-        - posicion 0: frecuencia total de nombres simples
-        - posicion 1: frecuencia total de nombres compuestos
-
-        Criterio de nombre compuesto:
-        se considera compuesto si tiene al menos dos palabras
-        (`len(nombre.texto.split()) >= 2`).
-        """
+        
         acumulado: Dict[int, List[int]] = {}
 
         for nombre in self._nombres_filtrados(genero):
             es_compuesto = len(nombre.texto.split()) >= 2
             for decada, registro in nombre.registros.items():
                 if decada not in acumulado:
-                    # [frecuencia_simples, frecuencia_compuestos]
                     acumulado[decada] = [0, 0]
 
                 if es_compuesto:
@@ -187,28 +159,18 @@ class Nomenclator:
         decadas_ordenadas = sorted(acumulado.keys())
         
         for decada in decadas_ordenadas:
-            # Extraemos la lista [frecuencia_simples, frecuencia_compuestos]
             lista_frecuencias = acumulado[decada]
-            
-            # La convertimos a tupla como pide el tipo de retorno (Tuple[int, int])
             tupla_frecuencias = tuple(lista_frecuencias)
 
             resultado_ordenado[decada] = tupla_frecuencias
 
         return resultado_ordenado
 
+
     def porcentaje_simples_compuestos_por_decada(
         self, genero: Genero | None = None
     ) -> List[Tuple[int, float, float]]:
-        """
-        Requisito 6 (parte 2).
-
-        A partir de `frecuencias_simples_compuestos_por_decada`, devuelve una
-        lista temporal con tuplas de este formato:
-        `(decada, porcentaje_simples, porcentaje_compuestos)`.
-
-        Los porcentajes se expresan en [0, 100] y se redondean a 2 decimales.
-        """
+        
         frecuencias = self.frecuencias_simples_compuestos_por_decada(genero)
         resultado: List[Tuple[int, float, float]] = []
 
@@ -229,13 +191,6 @@ class Nomenclator:
     def longitud_media_nombres_por_decada(self, genero: Genero | None = None) -> List[Tuple[int, float]]:
         """
         Requisito 7.
-
-        Devuelve una lista ordenada temporalmente con la longitud media del
-        nombre por decada: `(decada, longitud_media)`.
-
-        La media es ponderada por `frecuencia_absoluta`, ya que el enunciado
-        habla de nombres "mas frecuentes".
-        Para medir longitud se ignoran espacios (`"MARIA JOSE" -> 9`).
         """
         suma_longitudes_ponderada: Dict[int, int] = {}
         suma_frecuencias: Dict[int, int] = {}
@@ -261,11 +216,6 @@ class Nomenclator:
     def nombres_al_menos_n_decadas(self, n: int, genero: Genero | None = None) -> List[str]:
         """
         Requisito 8.
-
-        Devuelve los nombres que han aparecido en al menos `n` decadas del
-        conjunto filtrado (o global si `genero` es `None`).
-
-        Un nombre "aparece" en una decada cuando tiene registro en ella.
         """
         if n <= 0:
             return sorted(nombre.texto for nombre in self._nombres_filtrados(genero))
@@ -277,49 +227,42 @@ class Nomenclator:
 
         return sorted(candidatos)
 
+    # Requisitos 9 y 10
     def nombres_de_moda(
         self,
         n: int,
         genero: Genero | None = None,
         modo: str = "inicio_olvido",
     ) -> List[str]:
-        # 1. Obtenemos todas las décadas ordenadas (ej: [1920, 1930, 1940, 1950...])
         decadas = self._decadas_ordenadas(genero)
         if not decadas:
             return []
 
-        # Aseguramos que 'n' no sea mayor que las décadas que tenemos
         n = min(n, len(decadas))
-
-        # 2. Creamos dos "bloques" o sub-listas de décadas 
         decadas_iniciales = decadas[:n] 
         decadas_finales = decadas[-n:] 
 
         resultado: List[str] = []
 
-        # 3. Analizamos cada nombre
         for nombre in self._nombres_filtrados(genero):
             
-            # Sacamos las décadas exactas en las que este nombre tiene registros
             decadas_del_nombre = list(nombre.registros.keys())
             if not decadas_del_nombre:
                 continue
 
+            # 9: decadas iniciales
             if modo == "inicio_olvido":
-                # ¿Aparece en la primerísima década del histórico?
                 aparece_al_principio = decadas[0] in decadas_del_nombre
                 
-                # ¿TODAS las décadas de este nombre están dentro del bloque inicial?
                 nunca_salio_del_inicio = all(d in decadas_iniciales for d in decadas_del_nombre)
 
                 if aparece_al_principio and nunca_salio_del_inicio:
                     resultado.append(nombre.texto)
 
+            # 10: ultimas decadas
             elif modo == "reciente":
-                # ¿Aparece en la ultimísima década del histórico?
                 aparece_al_final = decadas[-1] in decadas_del_nombre
                 
-                # ¿TODAS las décadas de este nombre están dentro del bloque final?
                 siempre_estuvo_al_final = all(d in decadas_finales for d in decadas_del_nombre)
 
                 if aparece_al_final and siempre_estuvo_al_final:
@@ -327,20 +270,15 @@ class Nomenclator:
 
         return sorted(resultado)
 
-
+    # Requisito 11
     def nombres_resurgidos(
         self, n: int, m: int, genero: Genero | None = None
     ) -> List[str]:
         """
         Requisito 11.
-
-        Devuelve nombres que cumplen el patron:
         - estuvieron de moda al menos `n` decadas seguidas,
         - desaparecieron al menos `m` decadas seguidas,
         - y mas tarde reaparecieron.
-
-        La deteccion se hace sobre una serie binaria por decadas:
-        1 si el nombre aparece en esa decada, 0 si no aparece.
         """
         if n <= 0 or m <= 0:
             return []
@@ -349,11 +287,12 @@ class Nomenclator:
         if not decadas:
             return []
 
-        nombre_a_indice = {decada: idx for idx, decada in enumerate(decadas)}
+        nombre_a_indice = {decada: idx for idx, decada in enumerate(decadas)} #Crea un diccionario que se ve así: {1920: 0, 1930: 1, 1940: 2, 1950: 3...}.
         resultado: List[str] = []
 
         for nombre in self._nombres_filtrados(genero):
-            presentes = [0] * len(decadas)
+            presentes = [0] * len(decadas) # Por cada nombre del Excel, crea una lista llamada presentes completamente llena de ceros. Si hay 11 décadas en total en el Excel, crea esto:
+                                            # [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
             for decada in nombre.registros:
                 if decada in nombre_a_indice:
                     presentes[nombre_a_indice[decada]] = 1
@@ -367,30 +306,33 @@ class Nomenclator:
     def _cumple_patron_resurgimiento(presentes: List[int], n: int, m: int) -> bool:
         """
         Comprueba el patron de resurgimiento en una secuencia binaria.
-
-        Busca algun bloque de 1s de longitud >= n, seguido de un bloque de 0s
-        de longitud >= m, y finalmente al menos un 1 posterior.
         """
         i = 0
         longitud = len(presentes)
-
+        # Empieza a leer la lista de unos y ceros desde la posición 0 (i = 0).
         while i < longitud:
             if presentes[i] == 1:
                 inicio_ones = i
+
                 while i < longitud and presentes[i] == 1:
                     i += 1
+
                 fin_ones = i - 1
                 tam_ones = fin_ones - inicio_ones + 1
 
                 if tam_ones >= n:
                     inicio_ceros = i
+
                     while i < longitud and presentes[i] == 0:
                         i += 1
+
                     fin_ceros = i - 1
                     tam_ceros = fin_ceros - inicio_ceros + 1 if inicio_ceros <= fin_ceros else 0
 
-                    if tam_ceros >= m and i < longitud and 1 in presentes[i:]:
+
+                    if tam_ceros >= m and i < longitud and 1 in presentes[i:]: # 1 in presentes[i:]: ¿Queda por lo menos UN número 1 en la parte de la lista que nos falta por leer?
                         return True
+                    
             else:
                 i += 1
 
@@ -559,6 +501,7 @@ class Nomenclator:
             resultado[decada] = round(suma, 3)
 
         return dict(sorted(resultado.items()))
+    
 
     def representar_diversificacion_top_n(
         self,
@@ -567,7 +510,7 @@ class Nomenclator:
         genero: Genero | None = None,
     ) -> str:
         """
-        Requisito 14.
+        Requisito 15.
 
         Representa graficamente (decada -> suma de tanto por mil de top `n`)
         usando la funcion `suma_tantos_por_mil_top_n_por_decada`.
